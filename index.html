@@ -219,6 +219,29 @@
       flex-wrap: wrap;
       margin-top: 14px;
     }
+    .collection-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 28px 16px;
+      border-radius: 12px;
+      border: 1px dashed var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
     .games-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -522,6 +545,7 @@
               <option value="20">Até 20 min (Rápido)</option>
               <option value="45">Até 45 min (Médio)</option>
               <option value="90">Até 90 min</option>
+              <option value="90+">Mais de 90 min (Longo)</option>
             </select>
           </div>
         </div>
@@ -561,6 +585,44 @@
           <button type="button" class="quick-toggle" id="colQuick2PBtn">⚔️ Só 2J exclusivos</button>
           <button class="btn btn-sm" id="openAddGameBtn">+ Novo Jogo</button>
         </div>
+
+        <div class="filters-grid">
+          <div>
+            <label for="colPlayerFilter">Quantidade de Jogadores</label>
+            <select id="colPlayerFilter">
+              <option value="all">Qualquer quantidade</option>
+              <option value="2-only">⚔️ Exclusivo para 2 jogadores</option>
+              <option value="1">1 jogador (Solo)</option>
+              <option value="2">2 jogadores</option>
+              <option value="3">3 jogadores</option>
+              <option value="4">4 jogadores</option>
+              <option value="5">5 jogadores</option>
+              <option value="6">6+ jogadores</option>
+            </select>
+          </div>
+          <div>
+            <label for="colGenreFilter">Gênero</label>
+            <select id="colGenreFilter">
+              <option value="all">Todos os gêneros</option>
+            </select>
+          </div>
+          <div>
+            <label for="colDurationFilter">Duração Máxima</label>
+            <select id="colDurationFilter">
+              <option value="all">Qualquer duração</option>
+              <option value="20">Até 20 min (Rápido)</option>
+              <option value="45">Até 45 min (Médio)</option>
+              <option value="90">Até 90 min</option>
+              <option value="90+">Mais de 90 min (Longo)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="collection-meta">
+          <span id="colResultsCount">Mostrando 0 jogos</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="colClearFiltersBtn" style="display:none;">Limpar filtros</button>
+        </div>
+
         <div class="games-grid" id="gamesGrid"></div>
       </div>
     </section>
@@ -1585,47 +1647,71 @@
     const durationFilter = document.getElementById("durationFilter");
     const noRepeat = document.getElementById("noRepeat");
     const quick2PBtn = document.getElementById("quick2PBtn");
+    const colPlayerFilter = document.getElementById("colPlayerFilter");
+    const colGenreFilter = document.getElementById("colGenreFilter");
+    const colDurationFilter = document.getElementById("colDurationFilter");
     const colQuick2PBtn = document.getElementById("colQuick2PBtn");
+    const colClearFiltersBtn = document.getElementById("colClearFiltersBtn");
     const searchInput = document.getElementById("searchInput");
 
     function updateGenres() {
-      const cur = genreFilter.value;
-      const genres = [...new Set(games.map(g => g.genre))].sort();
-      genreFilter.innerHTML = '<option value="all">Todos os gêneros</option>' +
-        genres.map(g => `<option value="${g}">${g}</option>`).join("");
-      if (genres.includes(cur)) genreFilter.value = cur;
+      const genres = [...new Set(games.map(g => g.genre))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+      const optionsHtml = '<option value="all">Todos os gêneros</option>' +
+        genres.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("");
+      [genreFilter, colGenreFilter].forEach(sel => {
+        const cur = sel.value;
+        sel.innerHTML = optionsHtml;
+        if (genres.includes(cur)) sel.value = cur;
+      });
     }
 
     function sync2PButtons() {
-      const is2Only = playerFilter.value === "2-only";
-      quick2PBtn.classList.toggle("active", is2Only);
-      colQuick2PBtn.classList.toggle("active", is2Only);
+      quick2PBtn.classList.toggle("active", playerFilter.value === "2-only");
+      colQuick2PBtn.classList.toggle("active", colPlayerFilter.value === "2-only");
     }
 
-    function toggle2POnly() {
+    function matchesFilters(game, p, g, d) {
+      if (p === "2-only") {
+        if (!(game.min === 2 && game.max === 2)) return false;
+      } else if (p !== "all") {
+        const n = Number(p);
+        if (n === 6 ? game.max < 6 : (n < game.min || n > game.max)) return false;
+      }
+      if (g !== "all" && game.genre !== g) return false;
+      if (d === "90+") {
+        if ((game.duration || 30) <= 90) return false;
+      } else if (d !== "all") {
+        if ((game.duration || 30) > Number(d)) return false;
+      }
+      return true;
+    }
+
+    function clearCollectionFilters() {
+      searchInput.value = "";
+      colPlayerFilter.value = "all";
+      colGenreFilter.value = "all";
+      colDurationFilter.value = "all";
+      sync2PButtons();
+      renderCollection();
+    }
+
+    quick2PBtn.onclick = () => {
       playerFilter.value = playerFilter.value === "2-only" ? "all" : "2-only";
       sync2PButtons();
       renderAll();
-    }
-
-    quick2PBtn.onclick = toggle2POnly;
-    colQuick2PBtn.onclick = toggle2POnly;
+    };
+    colQuick2PBtn.onclick = () => {
+      colPlayerFilter.value = colPlayerFilter.value === "2-only" ? "all" : "2-only";
+      sync2PButtons();
+      renderCollection();
+    };
+    colClearFiltersBtn.onclick = clearCollectionFilters;
 
     function getDrawPool(ignoreNoRepeat = false) {
       const p = playerFilter.value;
       const g = genreFilter.value;
       const d = durationFilter.value;
-      let pool = games.filter(game => {
-        if (p === "2-only") {
-          if (!(game.min === 2 && game.max === 2)) return false;
-        } else if (p !== "all") {
-          const n = Number(p);
-          if (n === 6 ? game.max < 6 : (n < game.min || n > game.max)) return false;
-        }
-        if (g !== "all" && game.genre !== g) return false;
-        if (d !== "all" && (game.duration || 30) > Number(d)) return false;
-        return true;
-      });
+      let pool = games.filter(game => matchesFilters(game, p, g, d));
       if (!ignoreNoRepeat && noRepeat.checked) {
         const undrawn = pool.filter(x => !drawn.has(x.name));
         if (undrawn.length > 0) pool = undrawn;
@@ -1695,12 +1781,15 @@
 
     function renderCollection() {
       const q = searchInput.value.trim().toLowerCase();
-      const only2P = playerFilter.value === "2-only";
+      const p = colPlayerFilter.value;
+      const genre = colGenreFilter.value;
+      const dur = colDurationFilter.value;
+      const hasActiveFilter = Boolean(q || p !== "all" || genre !== "all" || dur !== "all");
       const grid = document.getElementById("gamesGrid");
 
       const list = games
         .filter(g => {
-          if (only2P && !(g.min === 2 && g.max === 2)) return false;
+          if (!matchesFilters(g, p, genre, dur)) return false;
           if (!q) return true;
           const inName = g.name.toLowerCase().includes(q);
           const inGenre = g.genre.toLowerCase().includes(q);
@@ -1709,7 +1798,25 @@
         })
         .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 
+      const countEl = document.getElementById("colResultsCount");
+      countEl.textContent = hasActiveFilter
+        ? `Mostrando ${list.length} de ${games.length} jogos`
+        : `${games.length} jogos na coleção`;
+      colClearFiltersBtn.style.display = hasActiveFilter ? "inline-flex" : "none";
+
       grid.innerHTML = "";
+      if (list.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-state">
+            <div>Nenhum jogo encontrado com esses filtros.</div>
+            ${hasActiveFilter ? '<button type="button" class="btn btn-secondary btn-sm" id="emptyClearFiltersBtn">Limpar filtros</button>' : ''}
+          </div>
+        `;
+        const emptyBtn = document.getElementById("emptyClearFiltersBtn");
+        if (emptyBtn) emptyBtn.onclick = clearCollectionFilters;
+        return;
+      }
+
       list.forEach(game => {
         const isDrawn = drawn.has(game.name);
         const card = document.createElement("div");
@@ -2095,6 +2202,9 @@
     genreFilter.onchange = renderAll;
     durationFilter.onchange = renderAll;
     noRepeat.onchange = renderAll;
+    colPlayerFilter.onchange = () => { sync2PButtons(); renderCollection(); };
+    colGenreFilter.onchange = renderCollection;
+    colDurationFilter.onchange = renderCollection;
     searchInput.oninput = renderCollection;
 
     updateGenres();
