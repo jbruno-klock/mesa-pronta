@@ -1,0 +1,1692 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Mesa Pronta — Sorteador de Board Games</title>
+
+  <!-- PWA & Mobile Meta Tags -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Mesa Pronta" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-2: #1c2842;
+      --border: #263554;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --success: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: env(safe-area-inset-top, 16px) 16px calc(28px + env(safe-area-inset-bottom, 0px));
+      min-height: 100vh;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px 0 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    header h1 { margin: 0; font-size: 1.45rem; letter-spacing: -0.02em; }
+    header p { margin: 4px 0 0; color: var(--muted); font-size: 0.88rem; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      flex: 1;
+      min-width: 110px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0b1120;
+      border-color: transparent;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .filters-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.94rem;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 11px 18px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 600;
+      font-size: 0.94rem;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0b1120;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn:active { transform: scale(0.98); }
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-success { background: var(--success); color: #052e16; }
+    .btn-danger { background: transparent; color: var(--danger); border: 1px solid rgba(248,113,113,0.3); padding: 6px 10px; font-size: 0.82rem; }
+    .btn-sm { padding: 7px 12px; font-size: 0.84rem; }
+    .quick-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .quick-toggle.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .draw-stage {
+      text-align: center;
+      padding: 22px 14px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      margin: 14px 0;
+    }
+    .draw-title {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: var(--accent);
+      min-height: 2.1rem;
+    }
+    .draw-meta {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 6px;
+      min-height: 1.3rem;
+    }
+    .draw-expansions {
+      margin-top: 10px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .actions-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+      gap: 12px;
+    }
+    .game-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .game-card.drawn { border-color: var(--accent); opacity: 0.72; }
+    .game-card-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+    .game-card-title { font-weight: 700; font-size: 0.98rem; }
+    .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .badge {
+      font-size: 0.74rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge-2p { border-color: rgba(56,189,248,0.5); color: var(--accent); background: rgba(56,189,248,0.1); }
+    .badge-exp { border-color: rgba(129,140,248,0.45); color: #c7d2fe; background: rgba(129,140,248,0.12); }
+    .exp-list {
+      font-size: 0.78rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+    }
+    .stat-val { font-size: 1.5rem; font-weight: 800; color: var(--accent); }
+    .stat-lbl { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .history-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px;
+    }
+    .modal h2 { margin: 0 0 14px; font-size: 1.2rem; }
+    .form-row { margin-bottom: 12px; }
+    .form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .chip.selected { background: rgba(56,189,248,0.2); border-color: var(--accent); color: var(--accent); }
+    .timer-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .timer-display { font-family: ui-monospace, monospace; font-size: 1.2rem; font-weight: 700; color: var(--warn); }
+    #installBanner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🎲 Mesa Pronta</h1>
+        <p id="headerSubtitle">Carregando coleção...</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-secondary btn-sm" id="exportBtn">⬇️ Backup JSON</button>
+        <label class="btn btn-secondary btn-sm" style="margin:0; cursor:pointer;">
+          ⬆️ Restaurar
+          <input type="file" id="importInput" accept=".json" style="display:none;" />
+        </label>
+      </div>
+    </header>
+
+    <div id="installBanner">
+      <span>📲 Instale o <strong>Mesa Pronta</strong> na tela inicial para usar offline.</span>
+      <button class="btn btn-sm" id="installBtn">Instalar</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="draw">🎲 Sorteador</button>
+      <button class="tab-btn" data-tab="collection">📚 Coleção (<span id="colTabCount">0</span>)</button>
+      <button class="tab-btn" data-tab="history">🏆 Partidas (<span id="histTabCount">0</span>)</button>
+    </div>
+
+    <!-- TAB 1: SORTEADOR -->
+    <section class="tab-panel active" id="tab-draw">
+      <div class="panel">
+        <div class="filters-grid">
+          <div>
+            <label for="playerFilter">Quantidade de Jogadores</label>
+            <select id="playerFilter">
+              <option value="all">Qualquer quantidade</option>
+              <option value="2-only">⚔️ Exclusivo para 2 jogadores</option>
+              <option value="1">1 jogador (Solo)</option>
+              <option value="2">2 jogadores</option>
+              <option value="3">3 jogadores</option>
+              <option value="4">4 jogadores</option>
+              <option value="5">5 jogadores</option>
+              <option value="6">6+ jogadores</option>
+            </select>
+          </div>
+          <div>
+            <label for="genreFilter">Gênero</label>
+            <select id="genreFilter">
+              <option value="all">Todos os gêneros</option>
+            </select>
+          </div>
+          <div>
+            <label for="durationFilter">Duração Máxima</label>
+            <select id="durationFilter">
+              <option value="all">Qualquer duração</option>
+              <option value="20">Até 20 min (Rápido)</option>
+              <option value="45">Até 45 min (Médio)</option>
+              <option value="90">Até 90 min</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <button type="button" class="quick-toggle" id="quick2PBtn">⚔️ Só exclusivos para 2 jogadores</button>
+          <label style="display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer;">
+            <input type="checkbox" id="noRepeat" checked style="width:auto;" />
+            Evitar repetir sorteados (<span id="poolCount">0</span> elegíveis)
+          </label>
+        </div>
+
+        <div class="draw-stage">
+          <div class="draw-title" id="drawTitle">Pronto para sortear!</div>
+          <div class="draw-meta" id="drawMeta">Escolha os filtros acima e clique em Sortear.</div>
+          <div class="draw-expansions" id="drawExpansions"></div>
+        </div>
+
+        <div class="actions-row" id="drawInitialActions">
+          <button class="btn" id="drawBtn">🎲 Sortear Jogo</button>
+          <button class="btn btn-secondary" id="resetDrawnBtn">Reiniciar Sorteados</button>
+        </div>
+
+        <div class="actions-row" id="drawDecisionActions" style="display:none;">
+          <button class="btn btn-success" id="playDrawnBtn">🎮 Vamos Jogar!</button>
+          <button class="btn" id="drawNextBtn">🎲 Sortear Próximo</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: COLEÇÃO -->
+    <section class="tab-panel" id="tab-collection">
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <input type="search" id="searchInput" placeholder="Buscar jogo ou expansão..." style="flex:1; min-width:200px;" />
+          <button type="button" class="quick-toggle" id="colQuick2PBtn">⚔️ Só 2J exclusivos</button>
+          <button class="btn btn-sm" id="openAddGameBtn">+ Novo Jogo</button>
+        </div>
+        <div class="games-grid" id="gamesGrid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HISTÓRICO -->
+    <section class="tab-panel" id="tab-history">
+      <div class="stats-grid" id="statsGrid"></div>
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+          <h3 style="margin:0;">Histórico de Partidas</h3>
+          <button class="btn btn-sm" id="manualLogBtn">+ Registrar Partida</button>
+        </div>
+        <div id="historyList"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL: REGISTRAR PARTIDA -->
+  <div class="modal-backdrop" id="matchModal">
+    <div class="modal">
+      <h2>🎮 Registrar Partida</h2>
+      <div class="form-row">
+        <label for="mGame">Jogo</label>
+        <select id="mGame"></select>
+      </div>
+      <div class="form-row" id="mExpWrapper" style="display:none;">
+        <label>Expansões usadas (opcional)</label>
+        <div class="chips" id="mExpChips"></div>
+      </div>
+      <div class="timer-box">
+        <div>
+          <div style="font-size:0.78rem; color:var(--muted);">Cronômetro da partida</div>
+          <div class="timer-display" id="timerDisplay">00:00:00</div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-sm" id="timerToggleBtn">▶ Iniciar</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="timerApplyBtn">Usar tempo</button>
+        </div>
+      </div>
+      <div class="form-2col form-row">
+        <div>
+          <label for="mDate">Data</label>
+          <input type="date" id="mDate" />
+        </div>
+        <div>
+          <label for="mDuration">Duração (minutos)</label>
+          <input type="number" id="mDuration" min="1" placeholder="Ex: 45" />
+        </div>
+      </div>
+      <div class="form-row">
+        <label for="mPlayers">Jogadores (separados por vírgula)</label>
+        <input type="text" id="mPlayers" placeholder="Ex: Bruno, Malu, Daniel, César" />
+        <div class="chips" id="recentPlayersChips"></div>
+      </div>
+      <div class="form-row">
+        <label for="mWinner">Quem ganhou?</label>
+        <input type="text" id="mWinner" placeholder="Nome do vencedor ou 'Cooperativo (Vitória/Derrota)'" />
+      </div>
+      <div class="form-row">
+        <label for="mNotes">Observações (opcional)</label>
+        <textarea id="mNotes" rows="2" placeholder="Pontuação, destaque da partida..."></textarea>
+      </div>
+      <div class="actions-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" id="closeMatchModalBtn">Cancelar</button>
+        <button type="button" class="btn btn-success" id="saveMatchBtn">Salvar Partida</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADICIONAR / EDITAR JOGO -->
+  <div class="modal-backdrop" id="gameModal">
+    <div class="modal">
+      <h2 id="gameModalTitle">Adicionar Jogo</h2>
+      <input type="hidden" id="gId" />
+      <div class="form-row">
+        <label for="gName">Nome do Jogo</label>
+        <input type="text" id="gName" placeholder="Ex: Cascadia" />
+      </div>
+      <div class="form-2col form-row">
+        <div>
+          <label for="gMin">Mín. Jogadores</label>
+          <input type="number" id="gMin" min="1" value="2" />
+        </div>
+        <div>
+          <label for="gMax">Máx. Jogadores</label>
+          <input type="number" id="gMax" min="1" value="4" />
+        </div>
+      </div>
+      <div class="form-2col form-row">
+        <div>
+          <label for="gGenre">Gênero</label>
+          <input type="text" id="gGenre" placeholder="Estratégia, Abstrato..." />
+        </div>
+        <div>
+          <label for="gDuration">Duração média (min)</label>
+          <input type="number" id="gDuration" min="5" value="30" />
+        </div>
+      </div>
+      <div class="form-row">
+        <label for="gExpansions">Expansões (uma por linha ou separadas por vírgula)</label>
+        <textarea id="gExpansions" rows="3" placeholder="Ex: Expansão Navegantes"></textarea>
+      </div>
+      <div class="actions-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" id="closeGameModalBtn">Cancelar</button>
+        <button type="button" class="btn" id="saveGameBtn">Salvar Jogo</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_GAMES = [
+  {
+    "id": 1,
+    "name": "A Ilha Proibida",
+    "min": 2,
+    "max": 4,
+    "duration": 30,
+    "genre": "Cooperativo",
+    "expansions": []
+  },
+  {
+    "id": 2,
+    "name": "Águas Rasas",
+    "min": 1,
+    "max": 4,
+    "duration": 45,
+    "genre": "Estratégia",
+    "expansions": []
+  },
+  {
+    "id": 3,
+    "name": "Ancient Terrible Things",
+    "min": 2,
+    "max": 4,
+    "duration": 60,
+    "genre": "Dados",
+    "expansions": []
+  },
+  {
+    "id": 4,
+    "name": "Azul Mini",
+    "min": 2,
+    "max": 4,
+    "duration": 35,
+    "genre": "Abstrato",
+    "expansions": []
+  },
+  {
+    "id": 5,
+    "name": "Banco Imobiliário",
+    "min": 2,
+    "max": 6,
+    "duration": 90,
+    "genre": "Família",
+    "expansions": []
+  },
+  {
+    "id": 6,
+    "name": "Bandida",
+    "min": 1,
+    "max": 4,
+    "duration": 15,
+    "genre": "Cooperativo",
+    "expansions": []
+  },
+  {
+    "id": 7,
+    "name": "Bandido",
+    "min": 1,
+    "max": 4,
+    "duration": 15,
+    "genre": "Cooperativo",
+    "expansions": []
+  },
+  {
+    "id": 8,
+    "name": "Bang! Dice Game",
+    "min": 3,
+    "max": 8,
+    "duration": 15,
+    "genre": "Dados",
+    "expansions": []
+  },
+  {
+    "id": 9,
+    "name": "Batalha Naval",
+    "min": 2,
+    "max": 2,
+    "duration": 20,
+    "genre": "Estratégia",
+    "expansions": []
+  },
+  {
+    "id": 10,
+    "name": "Boop.",
+    "min": 2,
+    "max": 2,
+    "duration": 25,
+    "genre": "Abstrato",
+    "expansions": []
+  },
+  {
+    "id": 11,
+    "name": "Calamandara",
+    "min": 2,
+    "max": 4,
+    "duration": 45,
+    "genre": "Estratégia",
+    "expansions": [
+      "A Malha do Porvir"
+    ]
+  },
+  {
+    "id": 12,
+    "name": "Canvas",
+    "min": 1,
+    "max": 5,
+    "duration": 30,
+    "genre": "Estratégia",
+    "expansions": []
+  },
+  {
+    "id": 13,
+    "name": "Carcassonne: Caçadores e Coletores",
+    "min": 2,
+    "max": 5,
+    "duration": 40,
+    "genre": "Estratégia",
+    "expansions": []
+  },
+  {
+    "id": 14,
+    "name": "Catan: O Jogo",
+    "min": 3,
+    "max": 4,
+    "duration": 75,
+    "genre": "Estratégia",
+    "expansions": [
+      "Expansão Navegantes"
+    ]
+  },
+  {
+    "id": 15,
+    "name": "Cidades Sombrias: Deadwood 1876",
+    "min": 2,
+    "max": 9,
+    "duration": 30,
+    "genre": "Dedução",
+    "expansions": []
+  },
+  {
+    "id": 16,
+    "name": "Coatl",
+    "min": 1,
+    "max": 4,
+    "duration": 45,
+    "genre": "Abstrato",
+    "expansions": []
+  },
+  {
+    "id": 17,
+    "name": "Dark City",
+    "min": 1,
+    "max": 5,
+    "duration": 45,
+    "genre": "Cooperativo",
+    "expansions": []
+  },
+  {
+    "id": 18,
+    "name": "Dixit",
+    "min": 3,
+    "max": 8,
+    "duration": 30,
+    "genre": "Festa",
+    "expansions": []
+  },
+  {
+    "id": 19,
+    "name": "DP6 - Deepsix",
+    "min": 1,
+    "max": 4,
+    "duration": 40,
+    "genre": "Estratégia",
+    "expansions": []
+  },
+  {
+    "id": 20,
+    "name": "Draftosaurus",
+    "min": 2,
+    "max": 5,
+    "duration": 15,
+    "genre": "Família",
+    "expansions": []
+  },
+  {
+    "id": 21,
+    "name": "Drako: Dragon & Dwarves",
+    "min": 2,
+    "max": 2,
+    "duration": 30,
+    "genre": "Combate",
+    "expansions": []
+  },
+  {
+    "id": 22,
+    "name": "Dreadful Circus",
+    "min": 4,
+    "max": 8,
+    "duration": 45,
+    "genre": "Cartas",
+    "expansions": []
+  },
+  {
+    "id": 23,
+    "name": "Exploding Kittens",
+    "min": 2,
+    "max": 5,
+    "duration": 15,
+    "genre": "Cartas",
+    "expansions": []
+  },
+  {
+    "id": 24,
+    "name": "Exploradores da Floresta",
+    "min": 2,
+    "max": 4,
+    "duration": 25,
+    "genre": "Família",
+    "expansions": []
+  },
+  {
+    "id": 25,
+    "name": "Final Girl",
+    "min": 1,
+    "max": 1,
+    "duration": 45,
+    "genre": "Aventura",
+    "expansions": [
+      "A Assombração da Casa Creech",
+      "Carnaval de Sangue",
+      "Massacre nos Bosques Sagrados",
+      "O Terror em Camp Happy Trails",
+      "Terror na Maple Lane",
+      "Terror From Above",
+      "Terror From The Grave",
+      "Miniaturas (S1)",
+      "Miniaturas (Terror From Above)",
+      "Miniaturas (Terror From The Grave)"
+    ]
+  },
+  {
+    "id": 26,
+    "name": "Forest Shuffle",
+    "min": 2,
+    "max": 5,
+    "duration": 60,
+    "genre": "Cartas",
+    "expansions": [
+      "Alpine",
+      "Woodland Edge",
+      "Exploration"
+    ]
+  },
+  {
+    "id": 27,
+    "name": "Geekmon Capture",
+    "min": 2,
+    "max": 4,
+    "duration": 40,
+    "genre": "Cartas",
+    "expansions": [
+      "Ameaça Sombria",
+      "Desafio Cristal",
+      "Tiles Extras",
+      "Horizontes"
+    ]
+  },
+  {
+    "id": 28,
+    "name": "Gloomhaven: Botões & Bichinhos",
+    "min": 1,
+    "max": 1,
+    "duration": 25,
+    "genre": "Aventura",
+    "expansions": []
+  },
+  {
+    "id": 29,
+    "name": "Gloomhaven: Presas do Leão",
+    "min": 1,
+    "max": 4,
+    "duration": 90,
+    "genre": "Aventura",
+    "expansions": []
+  },
+  {
+    "id": 30,
+    "name": "Harmonies",
+    "min": 1,
+    "max": 4,
+    "duration": 35,
+    "genre": "Abstrato",
+    "expansions": []
+  },
+  {
+    "id": 31,
+    "name": "Hive",
+    "min": 2,
+    "max": 2,
+    "duration": 20,
+    "genre": "Abstrato",
+    "expansions": []
+  },
+  {
+    "id": 32,
+    "name": "Jogo da Onça",
+    "min": 2,
+    "max": 2,
+    "duration": 20,
+    "genre": "Abstrato",
+    "expansions": []
+  },
+  {
+    "id": 33,
+    "name": "Jogo dos Triângulos",
+    "min": 2,
+    "max": 4,
+    "duration": 15,
+    "genre": "Abstrato",
+    "expansions": []
+  },
+  {
+    "id": 34,
+    "name": "Journey: Wrath of Demons",
+    "min": 1,
+    "max": 4,
+    "duration": 90,
+    "genre": "Aventura",
+    "expansions": []
+  },
+  {
+    "id": 35,
+    "name": "Karuba",
+    "min": 2,
+    "max": 4,
+    "duration": 40,
+    "genre": "Família",
+    "expansions": []
+  },
+  {
+    "id": 36,
+    "name": "Kelp: Tubarão vs Polvo",
+    "min": 2,
+    "max": 2,
+    "duration": 50,
+    "genre": "Estratégia",
+    "expansions": []
+  },
+  {
+    "id": 37,
+    "name": "Kingdomino",
+    "min": 2,
+    "max": 4,
+    "duration": 20,
+    "genre": "Família",
+    "expansions": []
+  },
+  {
+    "id": 38,
+    "name": "Lucidity: Seis Faces do Pesadelo",
+    "min": 1,
+    "max": 4,
+    "duration": 25,
+    "genre": "Dados",
+    "expansions": []
+  },
+  {
+    "id": 39,
+    "name": "Magical Athlete",
+    "min": 2,
+    "max": 6,
+    "duration": 25,
+    "genre": "Festa",
+    "expansions": []
+  },
+  {
+    "id": 40,
+    "name": "Magnetic Stone Board",
+    "min": 2,
+    "max": 2,
+    "duration": 10,
+    "genre": "Abstrato",
+    "expansions": []
+  },
+  {
+    "id": 41,
+    "name": "Micélio",
+    "min": 2,
+    "max": 4,
+    "duration": 45,
+    "genre": "Estratégia",
+    "expansions": []
+  },
+  {
+    "id": 42,
+    "name": "Mundo dos Sonhos",
+    "min": 2,
+    "max": 4,
+    "duration": 40,
+    "genre": "Família",
+    "expansions": []
+  },
+  {
+    "id": 43,
+    "name": "O Cerco de Runedar",
+    "min": 1,
+    "max": 4,
+    "duration": 75,
+    "genre": "Cooperativo",
+    "expansions": []
+  },
+  {
+    "id": 44,
+    "name": "O Legado de Yu",
+    "min": 1,
+    "max": 1,
+    "duration": 60,
+    "genre": "Estratégia",
+    "expansions": []
+  },
+  {
+    "id": 45,
+    "name": "One Card Dungeon",
+    "min": 1,
+    "max": 1,
+    "duration": 25,
+    "genre": "Aventura",
+    "expansions": [
+      "M'Guf-yn Returns"
+    ]
+  },
+  {
+    "id": 46,
+    "name": "Onitama",
+    "min": 2,
+    "max": 2,
+    "duration": 15,
+    "genre": "Abstrato",
+    "expansions": [
+      "Sensei's Path",
+      "Way of the Wind"
+    ]
+  },
+  {
+    "id": 47,
+    "name": "Pessoa",
+    "min": 1,
+    "max": 4,
+    "duration": 60,
+    "genre": "Estratégia",
+    "expansions": []
+  },
+  {
+    "id": 48,
+    "name": "Pinshot",
+    "min": 2,
+    "max": 2,
+    "duration": 15,
+    "genre": "Abstrato",
+    "expansions": []
+  },
+  {
+    "id": 49,
+    "name": "Piratas! (3ª Edição)",
+    "min": 2,
+    "max": 6,
+    "duration": 30,
+    "genre": "Cartas",
+    "expansions": []
+  },
+  {
+    "id": 50,
+    "name": "Quebra-ossos",
+    "min": 2,
+    "max": 4,
+    "duration": 20,
+    "genre": "Família",
+    "expansions": []
+  },
+  {
+    "id": 51,
+    "name": "Quem Foi?",
+    "min": 3,
+    "max": 6,
+    "duration": 15,
+    "genre": "Festa",
+    "expansions": []
+  },
+  {
+    "id": 52,
+    "name": "Ragnarocks",
+    "min": 2,
+    "max": 2,
+    "duration": 25,
+    "genre": "Abstrato",
+    "expansions": []
+  },
+  {
+    "id": 53,
+    "name": "Rick and Morty: Total Rickall Card Game",
+    "min": 2,
+    "max": 5,
+    "duration": 30,
+    "genre": "Cartas",
+    "expansions": []
+  },
+  {
+    "id": 54,
+    "name": "Robinson Crusoé: Aventuras na Ilha Amaldiçoada",
+    "min": 1,
+    "max": 4,
+    "duration": 120,
+    "genre": "Cooperativo",
+    "expansions": [
+      "330 Cards (Companion App Packs #01–#03)"
+    ]
+  },
+  {
+    "id": 55,
+    "name": "Saco de Ossos",
+    "min": 2,
+    "max": 5,
+    "duration": 15,
+    "genre": "Dados",
+    "expansions": []
+  },
+  {
+    "id": 56,
+    "name": "Santorini",
+    "min": 2,
+    "max": 4,
+    "duration": 20,
+    "genre": "Abstrato",
+    "expansions": [
+      "Riddle of the Sphinx"
+    ]
+  },
+  {
+    "id": 57,
+    "name": "Scotland Yard",
+    "min": 2,
+    "max": 6,
+    "duration": 45,
+    "genre": "Dedução",
+    "expansions": []
+  },
+  {
+    "id": 58,
+    "name": "Scout",
+    "min": 2,
+    "max": 5,
+    "duration": 20,
+    "genre": "Cartas",
+    "expansions": []
+  },
+  {
+    "id": 59,
+    "name": "Sim, Mestre das Trevas (Edição Verde)",
+    "min": 4,
+    "max": 16,
+    "duration": 30,
+    "genre": "Festa",
+    "expansions": []
+  },
+  {
+    "id": 60,
+    "name": "Star Wars",
+    "min": 2,
+    "max": 4,
+    "duration": 45,
+    "genre": "Aventura",
+    "expansions": []
+  },
+  {
+    "id": 61,
+    "name": "Stone Age",
+    "min": 2,
+    "max": 4,
+    "duration": 75,
+    "genre": "Estratégia",
+    "expansions": []
+  },
+  {
+    "id": 62,
+    "name": "Survive: The Island",
+    "min": 2,
+    "max": 5,
+    "duration": 45,
+    "genre": "Família",
+    "expansions": [
+      "Monster Pack"
+    ]
+  },
+  {
+    "id": 63,
+    "name": "That Time You Killed Me",
+    "min": 2,
+    "max": 2,
+    "duration": 30,
+    "genre": "Abstrato",
+    "expansions": []
+  },
+  {
+    "id": 64,
+    "name": "Tigres e Ovelhas",
+    "min": 2,
+    "max": 2,
+    "duration": 20,
+    "genre": "Abstrato",
+    "expansions": []
+  },
+  {
+    "id": 65,
+    "name": "Tsuro",
+    "min": 2,
+    "max": 8,
+    "duration": 20,
+    "genre": "Família",
+    "expansions": []
+  },
+  {
+    "id": 66,
+    "name": "Unmatched: Becos e Brumas",
+    "min": 2,
+    "max": 4,
+    "duration": 30,
+    "genre": "Combate",
+    "expansions": []
+  },
+  {
+    "id": 67,
+    "name": "Unmatched: Houdini vs. O Gênio",
+    "min": 2,
+    "max": 2,
+    "duration": 25,
+    "genre": "Combate",
+    "expansions": []
+  },
+  {
+    "id": 68,
+    "name": "Unmatched: Jurassic Park - InGen vs. Raptors",
+    "min": 2,
+    "max": 2,
+    "duration": 25,
+    "genre": "Combate",
+    "expansions": []
+  },
+  {
+    "id": 69,
+    "name": "Unmatched: Robin Hood vs. Pé-Grande",
+    "min": 2,
+    "max": 2,
+    "duration": 25,
+    "genre": "Combate",
+    "expansions": []
+  },
+  {
+    "id": 70,
+    "name": "Vudú (Segunda Edição)",
+    "min": 3,
+    "max": 6,
+    "duration": 30,
+    "genre": "Festa",
+    "expansions": []
+  },
+  {
+    "id": 71,
+    "name": "War: O Jogo da Estratégia",
+    "min": 3,
+    "max": 6,
+    "duration": 120,
+    "genre": "Estratégia",
+    "expansions": []
+  },
+  {
+    "id": 72,
+    "name": "WAR: Vikings",
+    "min": 3,
+    "max": 6,
+    "duration": 90,
+    "genre": "Estratégia",
+    "expansions": []
+  },
+  {
+    "id": 73,
+    "name": "Xadrez",
+    "min": 2,
+    "max": 2,
+    "duration": 30,
+    "genre": "Abstrato",
+    "expansions": []
+  },
+  {
+    "id": 74,
+    "name": "Zombicide",
+    "min": 1,
+    "max": 6,
+    "duration": 90,
+    "genre": "Cooperativo",
+    "expansions": []
+  },
+  {
+    "id": 75,
+    "name": "Zombie Dice",
+    "min": 2,
+    "max": 8,
+    "duration": 15,
+    "genre": "Dados",
+    "expansions": []
+  }
+];
+
+    const KEYS = {
+      games: "mesa_pronta_games_v3",
+      drawn: "mesa_pronta_drawn_v3",
+      matches: "mesa_pronta_matches_v3"
+    };
+
+    let games = JSON.parse(localStorage.getItem(KEYS.games) || "null") || DEFAULT_GAMES;
+    let drawn = new Set(JSON.parse(localStorage.getItem(KEYS.drawn) || "[]"));
+    let matches = JSON.parse(localStorage.getItem(KEYS.matches) || "[]");
+    let currentDrawnGame = null;
+    let selectedExpansions = new Set();
+    let timerInterval = null;
+    let timerSeconds = 0;
+
+    function saveAll() {
+      localStorage.setItem(KEYS.games, JSON.stringify(games));
+      localStorage.setItem(KEYS.drawn, JSON.stringify([...drawn]));
+      localStorage.setItem(KEYS.matches, JSON.stringify(matches));
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      };
+    });
+
+    const playerFilter = document.getElementById("playerFilter");
+    const genreFilter = document.getElementById("genreFilter");
+    const durationFilter = document.getElementById("durationFilter");
+    const noRepeat = document.getElementById("noRepeat");
+    const quick2PBtn = document.getElementById("quick2PBtn");
+    const colQuick2PBtn = document.getElementById("colQuick2PBtn");
+    const searchInput = document.getElementById("searchInput");
+
+    function updateGenres() {
+      const cur = genreFilter.value;
+      const genres = [...new Set(games.map(g => g.genre))].sort();
+      genreFilter.innerHTML = '<option value="all">Todos os gêneros</option>' +
+        genres.map(g => `<option value="${g}">${g}</option>`).join("");
+      if (genres.includes(cur)) genreFilter.value = cur;
+    }
+
+    function sync2PButtons() {
+      const is2Only = playerFilter.value === "2-only";
+      quick2PBtn.classList.toggle("active", is2Only);
+      colQuick2PBtn.classList.toggle("active", is2Only);
+    }
+
+    function toggle2POnly() {
+      playerFilter.value = playerFilter.value === "2-only" ? "all" : "2-only";
+      sync2PButtons();
+      renderAll();
+    }
+
+    quick2PBtn.onclick = toggle2POnly;
+    colQuick2PBtn.onclick = toggle2POnly;
+
+    function getDrawPool(ignoreNoRepeat = false) {
+      const p = playerFilter.value;
+      const g = genreFilter.value;
+      const d = durationFilter.value;
+      let pool = games.filter(game => {
+        if (p === "2-only") {
+          if (!(game.min === 2 && game.max === 2)) return false;
+        } else if (p !== "all") {
+          const n = Number(p);
+          if (n === 6 ? game.max < 6 : (n < game.min || n > game.max)) return false;
+        }
+        if (g !== "all" && game.genre !== g) return false;
+        if (d !== "all" && (game.duration || 30) > Number(d)) return false;
+        return true;
+      });
+      if (!ignoreNoRepeat && noRepeat.checked) {
+        const undrawn = pool.filter(x => !drawn.has(x.name));
+        if (undrawn.length > 0) pool = undrawn;
+      }
+      return pool;
+    }
+
+    function doDraw() {
+      const pool = getDrawPool(false);
+      const titleEl = document.getElementById("drawTitle");
+      const metaEl = document.getElementById("drawMeta");
+      const expEl = document.getElementById("drawExpansions");
+
+      if (pool.length === 0) {
+        titleEl.textContent = "Nenhum jogo encontrado";
+        metaEl.textContent = "Tente ajustar os filtros acima.";
+        expEl.innerHTML = "";
+        return;
+      }
+
+      let ticks = 0;
+      const iv = setInterval(() => {
+        const tmp = pool[Math.floor(Math.random() * pool.length)];
+        titleEl.textContent = "🎲 " + tmp.name;
+        ticks++;
+        if (ticks >= 10) {
+          clearInterval(iv);
+          const pick = pool[Math.floor(Math.random() * pool.length)];
+          currentDrawnGame = pick;
+          drawn.add(pick.name);
+          saveAll();
+
+          const is2Only = pick.min === 2 && pick.max === 2;
+          const pTxt = pick.min === pick.max ? `${pick.min} jog.` : `${pick.min}–${pick.max} jog.`;
+          titleEl.textContent = "🎉 " + pick.name;
+          metaEl.innerHTML = `${pTxt} • ${pick.genre} • ~${pick.duration || 30} min` +
+            (is2Only ? ' • <strong style="color:var(--accent)">⚔️ 2J Exclusivo</strong>' : '');
+          expEl.innerHTML = (pick.expansions || []).map(e => `<span class="badge badge-exp">+ ${e}</span>`).join("");
+
+          document.getElementById("drawInitialActions").style.display = "none";
+          document.getElementById("drawDecisionActions").style.display = "flex";
+          renderAll();
+        }
+      }, 55);
+    }
+
+    document.getElementById("drawBtn").onclick = doDraw;
+    document.getElementById("drawNextBtn").onclick = doDraw;
+    document.getElementById("playDrawnBtn").onclick = () => {
+      if (currentDrawnGame) openMatchModal(currentDrawnGame.name);
+    };
+    document.getElementById("resetDrawnBtn").onclick = () => {
+      drawn.clear();
+      currentDrawnGame = null;
+      saveAll();
+      document.getElementById("drawTitle").textContent = "Sorteados reiniciados!";
+      document.getElementById("drawMeta").textContent = "Todos os jogos voltaram para o sorteio.";
+      document.getElementById("drawExpansions").innerHTML = "";
+      document.getElementById("drawInitialActions").style.display = "flex";
+      document.getElementById("drawDecisionActions").style.display = "none";
+      renderAll();
+    };
+
+    function renderCollection() {
+      const q = searchInput.value.trim().toLowerCase();
+      const only2P = playerFilter.value === "2-only";
+      const grid = document.getElementById("gamesGrid");
+
+      const list = games
+        .filter(g => {
+          if (only2P && !(g.min === 2 && g.max === 2)) return false;
+          if (!q) return true;
+          const inName = g.name.toLowerCase().includes(q);
+          const inGenre = g.genre.toLowerCase().includes(q);
+          const inExp = (g.expansions || []).some(e => e.toLowerCase().includes(q));
+          return inName || inGenre || inExp;
+        })
+        .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+
+      grid.innerHTML = "";
+      list.forEach(game => {
+        const card = document.createElement("div");
+        card.className = "game-card" + (drawn.has(game.name) ? " drawn" : "");
+        const is2Only = game.min === 2 && game.max === 2;
+        const pTxt = game.min === game.max ? `${game.min} jog.` : `${game.min}–${game.max} jog.`;
+        const exps = game.expansions || [];
+
+        card.innerHTML = `
+          <div>
+            <div class="game-card-head">
+              <div class="game-card-title">${game.name}</div>
+              <div style="display:flex; gap:4px;">
+                <button class="btn btn-secondary btn-sm edit-btn" style="padding:4px 8px;">✏️</button>
+                <button class="btn btn-danger del-btn" style="padding:4px 8px;">✕</button>
+              </div>
+            </div>
+            <div class="badges">
+              <span class="badge">${pTxt}</span>
+              <span class="badge">${game.genre}</span>
+              <span class="badge">~${game.duration || 30}m</span>
+              ${is2Only ? '<span class="badge badge-2p">⚔️ 2J Exclusivo</span>' : ''}
+              ${exps.length ? `<span class="badge badge-exp">+${exps.length} exp.</span>` : ''}
+            </div>
+          </div>
+          ${exps.length ? `<div class="exp-list"><strong>Expansões:</strong> ${exps.join(" • ")}</div>` : ''}
+        `;
+        card.querySelector(".edit-btn").onclick = () => openGameModal(game);
+        card.querySelector(".del-btn").onclick = () => {
+          if (!confirm(`Remover "${game.name}" da coleção?`)) return;
+          games = games.filter(x => x.id !== game.id);
+          drawn.delete(game.name);
+          saveAll();
+          updateGenres();
+          renderAll();
+        };
+        grid.appendChild(card);
+      });
+    }
+
+    function renderHistory() {
+      const statsGrid = document.getElementById("statsGrid");
+      const listEl = document.getElementById("historyList");
+      const totalMatches = matches.length;
+      const totalMinutes = matches.reduce((acc, m) => acc + (Number(m.duration) || 0), 0);
+      const winCounts = {};
+      matches.forEach(m => {
+        if (m.winner) winCounts[m.winner] = (winCounts[m.winner] || 0) + 1;
+      });
+      const topWinner = Object.entries(winCounts).sort((a, b) => b[1] - a[1])[0];
+
+      statsGrid.innerHTML = `
+        <div class="stat-card"><div class="stat-val">${totalMatches}</div><div class="stat-lbl">Partidas</div></div>
+        <div class="stat-card"><div class="stat-val">${Math.round(totalMinutes / 60 * 10) / 10}h</div><div class="stat-lbl">Tempo jogado</div></div>
+        <div class="stat-card"><div class="stat-val" style="font-size:1.1rem;">${topWinner ? topWinner[0] : "—"}</div><div class="stat-lbl">${topWinner ? `Líder (${topWinner[1]} vit.)` : "Sem vitórias"}</div></div>
+      `;
+
+      if (matches.length === 0) {
+        listEl.innerHTML = '<p style="color:var(--muted); text-align:center;">Nenhuma partida registrada ainda. Sorteie um jogo e clique em "Vamos Jogar!".</p>';
+        return;
+      }
+
+      listEl.innerHTML = "";
+      [...matches].reverse().forEach(m => {
+        const div = document.createElement("div");
+        div.className = "history-item";
+        div.innerHTML = `
+          <div>
+            <strong>${m.game}</strong>
+            <div style="font-size:0.84rem; color:var(--muted); margin-top:3px;">
+              📅 ${m.date || "—"} • ⏱️ ${m.duration || "?"} min • 👥 ${m.players.join(", ") || "—"}
+            </div>
+            <div style="font-size:0.86rem; color:var(--success); margin-top:4px;">🏆 Vencedor: <strong>${m.winner || "—"}</strong></div>
+            ${m.expansions && m.expansions.length ? `<div style="font-size:0.78rem; color:#c7d2fe; margin-top:3px;">Expansões: ${m.expansions.join(", ")}</div>` : ''}
+            ${m.notes ? `<div style="font-size:0.8rem; color:var(--muted); margin-top:3px;">📝 ${m.notes}</div>` : ''}
+          </div>
+          <button class="btn btn-danger">Remover</button>
+        `;
+        div.querySelector("button").onclick = () => {
+          matches = matches.filter(x => x.id !== m.id);
+          saveAll();
+          renderAll();
+        };
+        listEl.appendChild(div);
+      });
+    }
+
+    // Match Modal
+    const matchModal = document.getElementById("matchModal");
+    const mGameSelect = document.getElementById("mGame");
+
+    function updateMatchExpansions() {
+      const game = games.find(g => g.name === mGameSelect.value);
+      const wrap = document.getElementById("mExpWrapper");
+      const chips = document.getElementById("mExpChips");
+      selectedExpansions.clear();
+      if (!game || !game.expansions || game.expansions.length === 0) {
+        wrap.style.display = "none";
+        chips.innerHTML = "";
+        return;
+      }
+      wrap.style.display = "block";
+      chips.innerHTML = "";
+      game.expansions.forEach(exp => {
+        const c = document.createElement("span");
+        c.className = "chip";
+        c.textContent = exp;
+        c.onclick = () => {
+          if (selectedExpansions.has(exp)) selectedExpansions.delete(exp);
+          else selectedExpansions.add(exp);
+          c.classList.toggle("selected");
+        };
+        chips.appendChild(c);
+      });
+    }
+
+    function openMatchModal(defaultGameName = "") {
+      const sorted = [...games].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+      mGameSelect.innerHTML = sorted.map(g => `<option value="${g.name}">${g.name}</option>`).join("");
+      if (defaultGameName) mGameSelect.value = defaultGameName;
+      document.getElementById("mDate").value = new Date().toISOString().slice(0, 10);
+      document.getElementById("mDuration").value = "";
+      document.getElementById("mPlayers").value = "";
+      document.getElementById("mWinner").value = "";
+      document.getElementById("mNotes").value = "";
+      resetTimer();
+      updateMatchExpansions();
+
+      const recent = [...new Set(matches.flatMap(m => m.players || []))].slice(0, 10);
+      const recentEl = document.getElementById("recentPlayersChips");
+      recentEl.innerHTML = "";
+      recent.forEach(p => {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = "+ " + p;
+        chip.onclick = () => {
+          const inp = document.getElementById("mPlayers");
+          const cur = inp.value.split(",").map(s => s.trim()).filter(Boolean);
+          if (!cur.includes(p)) {
+            cur.push(p);
+            inp.value = cur.join(", ");
+          }
+        };
+        recentEl.appendChild(chip);
+      });
+
+      matchModal.classList.add("open");
+    }
+
+    mGameSelect.onchange = updateMatchExpansions;
+    document.getElementById("manualLogBtn").onclick = () => openMatchModal();
+    document.getElementById("closeMatchModalBtn").onclick = () => {
+      resetTimer();
+      matchModal.classList.remove("open");
+    };
+
+    function formatTimer(sec) {
+      const h = String(Math.floor(sec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${h}:${m}:${s}`;
+    }
+    function resetTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerSeconds = 0;
+      document.getElementById("timerDisplay").textContent = "00:00:00";
+      document.getElementById("timerToggleBtn").textContent = "▶ Iniciar";
+    }
+    document.getElementById("timerToggleBtn").onclick = () => {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        document.getElementById("timerToggleBtn").textContent = "▶ Retomar";
+      } else {
+        timerInterval = setInterval(() => {
+          timerSeconds++;
+          document.getElementById("timerDisplay").textContent = formatTimer(timerSeconds);
+        }, 1000);
+        document.getElementById("timerToggleBtn").textContent = "⏸ Pausar";
+      }
+    };
+    document.getElementById("timerApplyBtn").onclick = () => {
+      const mins = Math.max(1, Math.round(timerSeconds / 60));
+      document.getElementById("mDuration").value = mins;
+    };
+
+    document.getElementById("saveMatchBtn").onclick = () => {
+      const game = mGameSelect.value;
+      const date = document.getElementById("mDate").value;
+      const duration = Number(document.getElementById("mDuration").value) || (timerSeconds > 0 ? Math.max(1, Math.round(timerSeconds / 60)) : 30);
+      const players = document.getElementById("mPlayers").value.split(",").map(s => s.trim()).filter(Boolean);
+      const winner = document.getElementById("mWinner").value.trim();
+      const notes = document.getElementById("mNotes").value.trim();
+      matches.push({
+        id: Date.now(),
+        game, date, duration, players, winner, notes,
+        expansions: [...selectedExpansions]
+      });
+      saveAll();
+      resetTimer();
+      matchModal.classList.remove("open");
+      document.getElementById("drawInitialActions").style.display = "flex";
+      document.getElementById("drawDecisionActions").style.display = "none";
+      renderAll();
+    };
+
+    // Game Modal
+    const gameModal = document.getElementById("gameModal");
+    function openGameModal(game = null) {
+      document.getElementById("gameModalTitle").textContent = game ? "Editar Jogo" : "Adicionar Novo Jogo";
+      document.getElementById("gId").value = game ? game.id : "";
+      document.getElementById("gName").value = game ? game.name : "";
+      document.getElementById("gMin").value = game ? game.min : 2;
+      document.getElementById("gMax").value = game ? game.max : 4;
+      document.getElementById("gGenre").value = game ? game.genre : "Estratégia";
+      document.getElementById("gDuration").value = game ? (game.duration || 30) : 30;
+      document.getElementById("gExpansions").value = game ? (game.expansions || []).join("\n") : "";
+      gameModal.classList.add("open");
+    }
+    document.getElementById("openAddGameBtn").onclick = () => openGameModal(null);
+    document.getElementById("closeGameModalBtn").onclick = () => gameModal.classList.remove("open");
+    document.getElementById("saveGameBtn").onclick = () => {
+      const id = document.getElementById("gId").value;
+      const name = document.getElementById("gName").value.trim();
+      if (!name) return;
+      const min = Math.max(1, Number(document.getElementById("gMin").value) || 1);
+      const max = Math.max(min, Number(document.getElementById("gMax").value) || min);
+      const genre = document.getElementById("gGenre").value.trim() || "Outro";
+      const duration = Math.max(5, Number(document.getElementById("gDuration").value) || 30);
+      const expansions = document.getElementById("gExpansions").value
+        .split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+
+      if (id) {
+        const idx = games.findIndex(g => String(g.id) === String(id));
+        if (idx >= 0) games[idx] = { ...games[idx], name, min, max, genre, duration, expansions };
+      } else {
+        games.push({ id: Date.now(), name, min, max, genre, duration, expansions });
+      }
+      saveAll();
+      updateGenres();
+      gameModal.classList.remove("open");
+      renderAll();
+    };
+
+    // Backup & Restore
+    document.getElementById("exportBtn").onclick = () => {
+      const blob = new Blob([JSON.stringify({ games, drawn: [...drawn], matches }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "mesa-pronta-backup.json";
+      a.click();
+    };
+    document.getElementById("importInput").onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (Array.isArray(data.games)) games = data.games;
+          if (Array.isArray(data.drawn)) drawn = new Set(data.drawn);
+          if (Array.isArray(data.matches)) matches = data.matches;
+          saveAll();
+          updateGenres();
+          renderAll();
+          alert("Backup restaurado com sucesso!");
+        } catch {
+          alert("Arquivo JSON inválido.");
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    function renderAll() {
+      const pool = getDrawPool(false);
+      const only2Count = games.filter(g => g.min === 2 && g.max === 2).length;
+      document.getElementById("poolCount").textContent = pool.length;
+      document.getElementById("colTabCount").textContent = games.length;
+      document.getElementById("histTabCount").textContent = matches.length;
+      document.getElementById("headerSubtitle").textContent =
+        `${games.length} jogos na coleção (${only2Count} exclusivos para 2J) • ${matches.length} partidas registradas`;
+      renderCollection();
+      renderHistory();
+    }
+
+    playerFilter.onchange = () => { sync2PButtons(); renderAll(); };
+    genreFilter.onchange = renderAll;
+    durationFilter.onchange = renderAll;
+    noRepeat.onchange = renderAll;
+    searchInput.oninput = renderCollection;
+
+    updateGenres();
+    sync2PButtons();
+    renderAll();
+
+    // PWA Service Worker + Install Prompt
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    let deferredPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById("installBanner").style.display = "flex";
+    });
+    document.getElementById("installBtn").onclick = async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById("installBanner").style.display = "none";
+    };
+  </script>
+</body>
+</html>
